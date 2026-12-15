@@ -4,6 +4,14 @@ Product updates for Football Team Organizer, written for coaches, managers, and 
 
 ---
 
+## 15 December 2026 — Results over time
+
+- On Stats, the timeline chart is named Results over time. The Results ring chart is unchanged.
+
+**No database changes.**
+
+---
+
 ## 15 December 2026 — Stats lists
 
 - Attacking stats, Awards, Appearances, and Period starts open with every player. Show fewer brings back the top five.

@@ -92,7 +92,10 @@ describe("StatsPageContent", () => {
   });
 
   it("keeps results and renames the goals scored and conceded chart", () => {
-    expect(source).toContain('<Section title="Results" compact>');
+    expect(source.match(/<Section title="Results" compact>/g)).toHaveLength(1);
+    expect(
+      source.match(/<Section title="Results over time" compact>/g),
+    ).toHaveLength(1);
     expect(source).toContain('<Section title="Goals" compact>');
     expect(source).toContain(
       '<Section title="Goals scored and conceded" compact>',
