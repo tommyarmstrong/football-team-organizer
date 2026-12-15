@@ -1,6 +1,10 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import type { GoalsByPlayerPoint, PlayerCountPoint } from "@/lib/data/stats";
+import { StatsPageContent } from "@/components/stats/stats-page-content";
 
 const source = readFileSync(
   path.join(import.meta.dirname, "stats-page-content.tsx"),
@@ -79,6 +83,9 @@ describe("StatsPageContent", () => {
     expect(attacking).toContain("buildAttackingViewRows(");
     expect(attacking).toContain("positions");
     expect(attacking).toContain("<LeaderboardChart");
+    expect(attacking).toContain("useState(true)");
+    expect(attacking).toContain("setExpanded(true)");
+    expect(attacking).not.toContain("setExpanded(false)");
     expect(attacking).toContain('allowDecimals={metric !== "total"}');
     expect(source).not.toContain("<DashboardViewSwitch");
     expect(source).not.toContain("<PlayerCountChart");
@@ -105,8 +112,15 @@ describe("StatsPageContent", () => {
     expect(awards).toContain('label: "Player of the month"');
     expect(awards).toContain('label: "Player of the match"');
     expect(awards).toContain("coach's player of the match");
-    expect(awards).toContain('<LeaderboardChart rows={rows} unit="awards" />');
+    expect(awards).toContain('unit="awards"');
+    expect(awards).toContain("defaultExpanded");
     expect(awards).not.toContain("<RankedPlayerList");
+
+    const appearances = sliceBetween(
+      'title="Appearances"',
+      "function AttackingStatsSection",
+    );
+    expect(appearances).toContain("defaultExpanded");
 
     expect(source).toContain('title="Appearances"');
     expect(source).toContain("visibleLeaderRows");
@@ -137,6 +151,41 @@ describe("StatsPageContent", () => {
     expect(section).toContain("PERIODS_PER_GAME_PERCENT_LABEL");
     expect(section).not.toContain("positions=");
     expect(section).not.toContain("<StatFilters");
+    expect(section).not.toContain("defaultExpanded");
+  });
+
+  it("opens attacking stats, awards and appearances on the full list", () => {
+    const html = renderToStaticMarkup(
+      createElement(StatsPageContent, {
+        teamId: "team-1",
+        headingDescription: "This season",
+        goalsByPlayer: scorers(6),
+        assistsByPlayer: [],
+        potmByPlayer: [],
+        playerOfTheMonthByPlayer: counted("award", 6),
+        matchesPlayed: counted("appearance", 6),
+        periodStartsByPlayer: periodStarts(6),
+        results: [],
+        competitions: [],
+      }),
+    );
+    const toggles = [
+      ...html.matchAll(/aria-expanded="(true|false)"[^>]*>Show (fewer|all)/g),
+    ];
+
+    expect(toggles.map((match) => match[2])).toEqual([
+      "fewer",
+      "fewer",
+      "fewer",
+      "all",
+    ]);
+    expect(toggles.map((match) => match[1])).toEqual([
+      "true",
+      "true",
+      "true",
+      "false",
+    ]);
+    expect(html).not.toContain("Show less");
   });
 
   it("drops the headline cards and tightens the page", () => {
@@ -176,3 +225,46 @@ describe("StatsPageContent", () => {
     expect(chart).toContain("<PointsTrendWithTooltip");
   });
 });
+
+const league = {
+  competitionId: "league",
+  competitionKind: "league" as const,
+  isFriendly: false,
+};
+
+function counted(prefix: string, count: number): PlayerCountPoint[] {
+  return Array.from({ length: count }, (_, index) => ({
+    playerId: `${prefix}-${index}`,
+    personId: `person-${prefix}-${index}`,
+    name: `${prefix} ${index}`,
+    count: count - index,
+    position: "MID",
+    events: [league],
+  }));
+}
+
+function scorers(count: number): GoalsByPlayerPoint[] {
+  return Array.from({ length: count }, (_, index) => ({
+    playerId: `goal-${index}`,
+    personId: `person-goal-${index}`,
+    name: `Scorer ${index}`,
+    goals: count - index,
+    position: "FWD",
+    matchesPlayed: 1,
+    periodsPlayed: 2,
+    goalCompetitions: [league],
+  }));
+}
+
+function periodStarts(count: number): PlayerCountPoint[] {
+  const period = { ...league, periodType: "halves" as const };
+  return Array.from({ length: count }, (_, index) => ({
+    playerId: `start-${index}`,
+    personId: `person-start-${index}`,
+    name: `Starter ${index}`,
+    count: count - index,
+    position: "DEF",
+    events: [period],
+    periodsInGames: [period],
+  }));
+}
