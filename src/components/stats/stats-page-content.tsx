@@ -732,6 +732,7 @@ function PeriodStartsSection({
               }
               percent={perGame}
               allowDecimals={perGame}
+              defaultExpanded
             />
           )}
         </div>

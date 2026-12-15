@@ -151,10 +151,10 @@ describe("StatsPageContent", () => {
     expect(section).toContain("PERIODS_PER_GAME_PERCENT_LABEL");
     expect(section).not.toContain("positions=");
     expect(section).not.toContain("<StatFilters");
-    expect(section).not.toContain("defaultExpanded");
+    expect(section).toContain("defaultExpanded");
   });
 
-  it("opens attacking stats, awards and appearances on the full list", () => {
+  it("opens attacking stats, awards, appearances and period starts on the full list", () => {
     const html = renderToStaticMarkup(
       createElement(StatsPageContent, {
         teamId: "team-1",
@@ -177,13 +177,13 @@ describe("StatsPageContent", () => {
       "fewer",
       "fewer",
       "fewer",
-      "all",
+      "fewer",
     ]);
     expect(toggles.map((match) => match[1])).toEqual([
       "true",
       "true",
       "true",
-      "false",
+      "true",
     ]);
     expect(html).not.toContain("Show less");
   });

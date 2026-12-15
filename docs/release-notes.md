@@ -6,7 +6,7 @@ Product updates for Football Team Organizer, written for coaches, managers, and 
 
 ## 15 December 2026 — Stats lists
 
-- Attacking stats, Awards, and Appearances open with every player. Show fewer brings back the top five.
+- Attacking stats, Awards, Appearances, and Period starts open with every player. Show fewer brings back the top five.
 - Stats list buttons say Show fewer.
 
 **No database changes.**
