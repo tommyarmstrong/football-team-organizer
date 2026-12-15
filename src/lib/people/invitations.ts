@@ -248,6 +248,38 @@ export async function linkAuthUserToPerson(input: {
       .is("revoked_at", null);
   }
 
+  // Sync team_members for all coach team assignments so the coach passes
+  // has_app_access() and RLS helpers on their very first login. Best-effort:
+  // a failure here does not block the invite acceptance.
+  try {
+    const { data: coachRows } = await admin
+      .from("coaches")
+      .select("id")
+      .eq("person_id", input.personId)
+      .eq("active_role", true);
+
+    if (coachRows && coachRows.length > 0) {
+      const coachIds = (coachRows as { id: string }[]).map((c) => c.id);
+      const { data: tcRows } = await admin
+        .from("team_coaches")
+        .select("team_id")
+        .in("coach_id", coachIds);
+
+      if (tcRows && tcRows.length > 0) {
+        await admin.from("team_members").upsert(
+          (tcRows as { team_id: string }[]).map((tc) => ({
+            team_id: tc.team_id,
+            user_id: input.authUserId,
+            role: "coach" as const,
+          })),
+          { onConflict: "team_id,user_id,role", ignoreDuplicates: true },
+        );
+      }
+    }
+  } catch {
+    // Best-effort: team_members rows can be added manually if this fails.
+  }
+
   return { error: null };
 }
 

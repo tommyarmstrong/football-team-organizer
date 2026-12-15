@@ -156,6 +156,8 @@ describe("people invitations", () => {
         mockFromClient({
           people: [okResult(null), okResult(null)],
           person_invitations: okResult(null),
+          // No coach rows — team_members sync is a no-op.
+          coaches: okResult([]),
         }),
       ),
     );
@@ -202,6 +204,57 @@ describe("people invitations", () => {
       data: null,
       error: null,
     });
+  });
+
+  it("backfills team_members for coach assignments on invite acceptance", async () => {
+    // Person has two coach roles, each assigned to a team.
+    createAdminClientMock.mockReturnValue(
+      adminClient(
+        mockFromClient({
+          people: [okResult(null), okResult(null)],
+          person_invitations: okResult(null),
+          coaches: okResult([{ id: "coach-1" }, { id: "coach-2" }]),
+          team_coaches: okResult([
+            { team_id: "team-a" },
+            { team_id: "team-b" },
+          ]),
+          team_members: okResult(null),
+        }),
+      ),
+    );
+
+    expect(
+      await linkAuthUserToPerson({
+        personId: "person-1",
+        authUserId: "auth-new",
+        email: "coach@example.com",
+        invitationId: "inv-1",
+      }),
+    ).toEqual({ error: null });
+  });
+
+  it("completes invite acceptance even if team_members sync throws", async () => {
+    // The team_members upsert throws — linkAuthUserToPerson must still succeed.
+    createAdminClientMock.mockReturnValue(
+      adminClient(
+        mockFromClient({
+          people: [okResult(null), okResult(null)],
+          person_invitations: okResult(null),
+          coaches: okResult([{ id: "coach-1" }]),
+          team_coaches: okResult([{ team_id: "team-a" }]),
+          // Simulate upsert failure
+          team_members: { data: null, error: { message: "unexpected" } },
+        }),
+      ),
+    );
+
+    expect(
+      await linkAuthUserToPerson({
+        personId: "person-1",
+        authUserId: "auth-new",
+        email: "coach@example.com",
+      }),
+    ).toEqual({ error: null });
   });
 
   it("maps listUsers errors", async () => {
