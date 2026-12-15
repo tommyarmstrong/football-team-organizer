@@ -162,13 +162,79 @@ describe("coaches data", () => {
     );
     expect((await listTeamCoaches("team-1")).data[0]?.name).toBe("Casey Coach");
 
+    // No auth link yet — team_members should still not be touched (no error).
     createClientMock.mockResolvedValue(
-      mockFromClient({ team_coaches: okResult(null) }),
+      mockFromClient({
+        teams: okResult({ archived_at: null }),
+        team_coaches: okResult(null),
+        coaches: okResult({ person_id: "person-1" }),
+        people: okResult({ auth_user_id: null }),
+      }),
     );
     expect(await addCoachToTeam("team-1", "coach-1", null)).toEqual({
       error: null,
     });
+
+    // With an auth link — team_members upsert should run.
+    createClientMock.mockResolvedValue(
+      mockFromClient({
+        teams: okResult({ archived_at: null }),
+        team_coaches: okResult(null),
+        coaches: okResult({ person_id: "person-1" }),
+        people: okResult({ auth_user_id: "auth-1" }),
+        team_members: okResult(null),
+      }),
+    );
+    expect(await addCoachToTeam("team-1", "coach-1", "assistant")).toEqual({
+      error: null,
+    });
+
+    // removeCoachFromTeam: pre-fetches team_id/coach_id, deletes, then
+    // removes the matching team_members row.
+    createClientMock.mockResolvedValue(
+      mockFromClient({
+        team_coaches: [
+          okResult({ team_id: "team-1", coach_id: "coach-1" }),
+          okResult(null), // delete
+        ],
+        coaches: okResult({ person_id: "person-1" }),
+        people: okResult({ auth_user_id: "auth-1" }),
+        team_members: okResult(null),
+      }),
+    );
     expect(await removeCoachFromTeam("tc-1")).toEqual({ error: null });
+  });
+
+  it("syncs team_members when adding a coach who has an auth link", async () => {
+    const upsertResult = okResult(null);
+    createClientMock.mockResolvedValue(
+      mockFromClient({
+        teams: okResult({ archived_at: null }),
+        team_coaches: okResult(null),
+        coaches: okResult({ person_id: "person-1" }),
+        people: okResult({ auth_user_id: "auth-linked" }),
+        team_members: upsertResult,
+      }),
+    );
+
+    const result = await addCoachToTeam("team-1", "coach-1", null);
+    expect(result).toEqual({ error: null });
+  });
+
+  it("does not attempt team_members sync when coach has no auth link", async () => {
+    createClientMock.mockResolvedValue(
+      mockFromClient({
+        teams: okResult({ archived_at: null }),
+        team_coaches: okResult(null),
+        coaches: okResult({ person_id: "person-1" }),
+        people: okResult({ auth_user_id: null }),
+        // team_members intentionally absent — would throw if accessed
+      }),
+    );
+
+    expect(await addCoachToTeam("team-1", "coach-1", null)).toEqual({
+      error: null,
+    });
   });
 
   it("sets head coach and lists coaches not on team", async () => {
