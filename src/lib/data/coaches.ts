@@ -15,6 +15,31 @@ import type {
 import type { CoachFormFields } from "@/lib/coaches/parse";
 import { archivedTeamWriteError } from "@/lib/team/season";
 
+type SupabaseClient = Awaited<ReturnType<typeof createClient>>;
+
+/**
+ * Return the auth_user_id linked to a coach's person record, or null if the
+ * coach has not yet accepted an invitation.
+ */
+async function getAuthUserIdForCoach(
+  supabase: SupabaseClient,
+  coachId: string,
+): Promise<string | null> {
+  const { data: coachRow } = await supabase
+    .from("coaches")
+    .select("person_id")
+    .eq("id", coachId)
+    .maybeSingle();
+  if (!coachRow?.person_id) return null;
+
+  const { data: personRow } = await supabase
+    .from("people")
+    .select("auth_user_id")
+    .eq("id", coachRow.person_id)
+    .maybeSingle();
+  return personRow?.auth_user_id ?? null;
+}
+
 export type CoachWithPerson = Coach & PersonFields;
 export type { Coach };
 
@@ -330,18 +355,55 @@ export async function addCoachToTeam(
   if (error?.message.includes("team_coaches_team_coach_unique")) {
     return { error: "That coach is already assigned to this team." };
   }
-  return { error: error?.message ?? null };
+  if (error) return { error: error.message };
+
+  // Sync team_members so has_app_access() and RLS helpers grant access.
+  // Best-effort: a failure here does not roll back the team_coaches insert.
+  const authUserId = await getAuthUserIdForCoach(supabase, coachId);
+  if (authUserId) {
+    await supabase
+      .from("team_members")
+      .upsert(
+        { team_id: teamId, user_id: authUserId, role: "coach" as const },
+        { onConflict: "team_id,user_id,role", ignoreDuplicates: true },
+      );
+  }
+
+  return { error: null };
 }
 
 export async function removeCoachFromTeam(
   teamCoachId: string,
 ): Promise<{ error: string | null }> {
   const supabase = await createClient();
+
+  // Pre-fetch so we can remove the matching team_members row after deletion.
+  const { data: tc } = await supabase
+    .from("team_coaches")
+    .select("team_id, coach_id")
+    .eq("id", teamCoachId)
+    .maybeSingle();
+
   const { error } = await supabase
     .from("team_coaches")
     .delete()
     .eq("id", teamCoachId);
-  return { error: error?.message ?? null };
+  if (error) return { error: error.message };
+
+  // Sync team_members: remove coach access for this team.
+  if (tc?.team_id && tc?.coach_id) {
+    const authUserId = await getAuthUserIdForCoach(supabase, tc.coach_id);
+    if (authUserId) {
+      await supabase
+        .from("team_members")
+        .delete()
+        .eq("team_id", tc.team_id)
+        .eq("user_id", authUserId)
+        .eq("role", "coach");
+    }
+  }
+
+  return { error: null };
 }
 
 const HEAD_COACH_ROLE = "Head Coach";
@@ -390,7 +452,20 @@ export async function setTeamHeadCoach(
     coach_id: coachId,
     role: HEAD_COACH_ROLE,
   });
-  return { error: error?.message ?? null };
+  if (error) return { error: error.message };
+
+  // Sync team_members for a freshly added head coach.
+  const authUserId = await getAuthUserIdForCoach(supabase, coachId);
+  if (authUserId) {
+    await supabase
+      .from("team_members")
+      .upsert(
+        { team_id: teamId, user_id: authUserId, role: "coach" as const },
+        { onConflict: "team_id,user_id,role", ignoreDuplicates: true },
+      );
+  }
+
+  return { error: null };
 }
 
 /** Coaches in a club not currently assigned to the given team. */
