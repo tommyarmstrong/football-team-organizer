@@ -15,7 +15,7 @@ export function ShowAllToggle({
       aria-expanded={expanded}
       onClick={onToggle}
     >
-      {expanded ? "Show less" : "Show all"}
+      {expanded ? "Show fewer" : "Show all"}
     </Button>
   );
 }
