@@ -4,20 +4,14 @@ Product updates for Football Team Organizer, written for coaches, managers, and 
 
 ---
 
-## 15 December 2026 — Stats lists
-
-- Attacking stats, Awards, Appearances, and Period starts open with every player. Show fewer brings back the top five.
-- Stats list buttons say Show fewer.
-
-**No database changes.**
-
----
-
-## 15 December 2026 — Bug fix: coach login
+## 15 December 2026 — Coach login and minor stats page changes
 
 - Coaches who were invited but could not get past the "No club access" screen can now sign in normally.
+- Attacking stats, Awards, Appearances, and Period starts open with every player. Show fewer brings back the top five.
+- Stats list buttons say Show fewer.
+- On Stats, the timeline chart is named Results over time. The Results ring chart is unchanged.
 
-**Requires a database migration** (`npx supabase db push`) to fix coaches who were already invited before this release. New invitations work without the migration.
+**Requires a database migration** (`npx supabase db push`) to fix coaches who were already invited before this release. New invitations work without the migration. This is a data migration, not a schema change.
 
 ---
 

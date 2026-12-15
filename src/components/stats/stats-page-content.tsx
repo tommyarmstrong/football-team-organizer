@@ -266,7 +266,7 @@ export function StatsPageContent({
         emptyFilterDescription={emptyFilterDescription}
       />
 
-      <Section title="Results" compact>
+      <Section title="Results over time" compact>
         {results.length === 0 ? (
           <EmptyState
             title="No results yet"
