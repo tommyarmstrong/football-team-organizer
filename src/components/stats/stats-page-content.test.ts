@@ -2,9 +2,22 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { GoalsByPlayerPoint, PlayerCountPoint } from "@/lib/data/stats";
 import { StatsPageContent } from "@/components/stats/stats-page-content";
+
+vi.mock("next/dynamic", () => ({
+  default: () =>
+    function ChartStub({ data }: { data?: ReadonlyArray<{ name?: string }> }) {
+      return createElement(
+        "ul",
+        null,
+        ...(data ?? []).flatMap((row) =>
+          row.name ? [createElement("li", { key: row.name }, row.name)] : [],
+        ),
+      );
+    },
+}));
 
 const source = readFileSync(
   path.join(import.meta.dirname, "stats-page-content.tsx"),
@@ -83,9 +96,9 @@ describe("StatsPageContent", () => {
     expect(attacking).toContain("buildAttackingViewRows(");
     expect(attacking).toContain("positions");
     expect(attacking).toContain("<LeaderboardChart");
-    expect(attacking).toContain("useState(true)");
-    expect(attacking).toContain("setExpanded(true)");
-    expect(attacking).not.toContain("setExpanded(false)");
+    expect(attacking).not.toContain("expanded");
+    expect(attacking).not.toContain("Show fewer");
+    expect(attacking).not.toContain("Show all");
     expect(attacking).toContain('allowDecimals={metric !== "total"}');
     expect(source).not.toContain("<DashboardViewSwitch");
     expect(source).not.toContain("<PlayerCountChart");
@@ -116,18 +129,21 @@ describe("StatsPageContent", () => {
     expect(awards).toContain('label: "Player of the match"');
     expect(awards).toContain("coach's player of the match");
     expect(awards).toContain('unit="awards"');
-    expect(awards).toContain("defaultExpanded");
+    expect(awards).not.toContain("defaultExpanded");
+    expect(awards).not.toContain("<ShowAllToggle");
     expect(awards).not.toContain("<RankedPlayerList");
 
     const appearances = sliceBetween(
       'title="Appearances"',
-      "function AttackingStatsSection",
+      "{periodStartsByPlayer ? (",
     );
-    expect(appearances).toContain("defaultExpanded");
+    expect(appearances).not.toContain("defaultExpanded");
+    expect(appearances).not.toContain("<ShowAllToggle");
 
     expect(source).toContain('title="Appearances"');
-    expect(source).toContain("visibleLeaderRows");
-    expect(source).toContain("<ShowAllToggle");
+    expect(source).not.toContain("visibleLeaderRows");
+    expect(source).not.toContain("<ShowAllToggle");
+    expect(source).toContain("data={rows}");
     expect(source).toContain("<PlayerLeaderChart");
   });
 
@@ -154,10 +170,11 @@ describe("StatsPageContent", () => {
     expect(section).toContain("PERIODS_PER_GAME_PERCENT_LABEL");
     expect(section).not.toContain("positions=");
     expect(section).not.toContain("<StatFilters");
-    expect(section).toContain("defaultExpanded");
+    expect(section).not.toContain("defaultExpanded");
+    expect(section).not.toContain("<ShowAllToggle");
   });
 
-  it("opens attacking stats, awards, appearances and period starts on the full list", () => {
+  it("lists every player on attacking stats, awards, appearances and period starts", () => {
     const html = renderToStaticMarkup(
       createElement(StatsPageContent, {
         teamId: "team-1",
@@ -172,23 +189,18 @@ describe("StatsPageContent", () => {
         competitions: [],
       }),
     );
-    const toggles = [
-      ...html.matchAll(/aria-expanded="(true|false)"[^>]*>Show (fewer|all)/g),
-    ];
 
-    expect(toggles.map((match) => match[2])).toEqual([
-      "fewer",
-      "fewer",
-      "fewer",
-      "fewer",
-    ]);
-    expect(toggles.map((match) => match[1])).toEqual([
-      "true",
-      "true",
-      "true",
-      "true",
-    ]);
+    expect(html).not.toContain("Show fewer");
+    expect(html).not.toContain("Show all");
     expect(html).not.toContain("Show less");
+    for (const name of [
+      ...Array.from({ length: 6 }, (_, index) => `Scorer ${index}`),
+      ...Array.from({ length: 6 }, (_, index) => `award ${index}`),
+      ...Array.from({ length: 6 }, (_, index) => `appearance ${index}`),
+      ...Array.from({ length: 6 }, (_, index) => `Starter ${index}`),
+    ]) {
+      expect(html).toContain(name);
+    }
   });
 
   it("drops the headline cards and tightens the page", () => {

@@ -4,6 +4,14 @@ Product updates for Football Team Organizer, written for coaches, managers, and 
 
 ---
 
+## 17 December 2026 — Stats lists
+
+- Attacking stats, Awards, Appearances, and Period starts always list every player. Show fewer and Show all are gone.
+
+**No database changes.**
+
+---
+
 ## 15 December 2026 — Coach login and minor stats page changes
 
 - Coaches who were invited but could not get past the "No club access" screen can now sign in normally.
