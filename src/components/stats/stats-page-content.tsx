@@ -22,10 +22,6 @@ import {
   type GoalsPositionFilter,
 } from "@/lib/stats/goals-view";
 import {
-  leaderboardCanExpand,
-  visibleLeaderRows,
-} from "@/lib/stats/leaderboard-window";
-import {
   filterPlayerCountPoints,
   withPlayedAppearanceCounts,
 } from "@/lib/stats/player-counts";
@@ -42,7 +38,6 @@ import {
   tallyGoals,
   tallyResults,
 } from "@/lib/stats/results-view";
-import { ShowAllToggle } from "@/components/stats/show-all-toggle";
 import {
   StatsFilterChips,
   StatsFiltersButton,
@@ -323,7 +318,6 @@ export function StatsPageContent({
           emptyDescription="Add match-day squads to populate this chart."
           emptyViewTitle="No appearances for this view"
           unit="matches"
-          defaultExpanded
         />
       </Section>
 
@@ -354,7 +348,6 @@ function AttackingStatsSection({
 }) {
   const [mode, setMode] = useState<AttackingMode>("goals");
   const [metric, setMetric] = useState<GoalsMetric>("total");
-  const [expanded, setExpanded] = useState(true);
   const rows = useMemo(
     () =>
       buildAttackingViewRows(
@@ -383,10 +376,7 @@ function AttackingStatsSection({
           aria-label="Attacking stat view"
           className="h-11 w-fit"
           value={metric}
-          onChange={(event) => {
-            setMetric(event.target.value as GoalsMetric);
-            setExpanded(true);
-          }}
+          onChange={(event) => setMetric(event.target.value as GoalsMetric)}
         >
           {ATTACKING_METRIC_OPTIONS.map((option) => (
             <option key={option.value} value={option.value}>
@@ -411,10 +401,7 @@ function AttackingStatsSection({
                 variant={pressed ? "default" : "outline"}
                 className="h-11 w-full"
                 aria-pressed={pressed}
-                onClick={() => {
-                  setMode(option.value);
-                  setExpanded(true);
-                }}
+                onClick={() => setMode(option.value)}
               >
                 {option.label}
               </Button>
@@ -431,8 +418,6 @@ function AttackingStatsSection({
         ) : (
           <LeaderboardChart
             rows={rows}
-            expanded={expanded}
-            onToggle={() => setExpanded((open) => !open)}
             unit={attackingUnit(mode, metric)}
             allowDecimals={metric !== "total"}
           />
@@ -528,7 +513,6 @@ function AwardsSection({
           emptyDescription={active.emptyDescription}
           filteredOut={active.filteredOut}
           emptyFilterDescription={emptyFilterDescription}
-          defaultExpanded
         />
       </div>
     </Section>
@@ -542,7 +526,6 @@ function AwardList({
   emptyDescription,
   filteredOut,
   emptyFilterDescription,
-  defaultExpanded = false,
 }: {
   sourceCount: number;
   rows: PlayerCountPoint[];
@@ -550,7 +533,6 @@ function AwardList({
   emptyDescription: string;
   filteredOut: boolean;
   emptyFilterDescription: string;
-  defaultExpanded?: boolean;
 }) {
   if (sourceCount === 0) {
     return <EmptyState title={emptyTitle} description={emptyDescription} />;
@@ -563,13 +545,7 @@ function AwardList({
       />
     );
   }
-  return (
-    <LeaderboardChart
-      rows={rows}
-      unit="awards"
-      defaultExpanded={defaultExpanded}
-    />
-  );
+  return <LeaderboardChart rows={rows} unit="awards" />;
 }
 
 function CountLeaderboard({
@@ -579,7 +555,6 @@ function CountLeaderboard({
   emptyDescription,
   emptyViewTitle,
   unit,
-  defaultExpanded = false,
 }: {
   sourceCount: number;
   rows: Array<{ playerId: string; name: string; count: number; value: number }>;
@@ -587,7 +562,6 @@ function CountLeaderboard({
   emptyDescription: string;
   emptyViewTitle: string;
   unit: string;
-  defaultExpanded?: boolean;
 }) {
   if (sourceCount === 0) {
     return <EmptyState title={emptyTitle} description={emptyDescription} />;
@@ -600,13 +574,7 @@ function CountLeaderboard({
       />
     );
   }
-  return (
-    <LeaderboardChart
-      rows={rows}
-      unit={unit}
-      defaultExpanded={defaultExpanded}
-    />
-  );
+  return <LeaderboardChart rows={rows} unit={unit} />;
 }
 
 function LeaderboardChart({
@@ -614,9 +582,6 @@ function LeaderboardChart({
   unit,
   allowDecimals = false,
   percent = false,
-  expanded: expandedProp,
-  onToggle,
-  defaultExpanded = false,
 }: {
   rows: Array<{
     playerId: string;
@@ -627,28 +592,15 @@ function LeaderboardChart({
   unit: string;
   allowDecimals?: boolean;
   percent?: boolean;
-  expanded?: boolean;
-  onToggle?: () => void;
-  defaultExpanded?: boolean;
 }) {
-  const [expandedState, setExpandedState] = useState(defaultExpanded);
-  const expanded = expandedProp ?? expandedState;
-  const toggle = onToggle ?? (() => setExpandedState((open) => !open));
-  const visible = visibleLeaderRows(rows, expanded);
-
   return (
-    <div className="space-y-2">
-      <PlayerLeaderChart
-        data={visible}
-        unit={unit}
-        allowDecimals={allowDecimals}
-        percent={percent}
-        valueKey="value"
-      />
-      {leaderboardCanExpand(rows.length) ? (
-        <ShowAllToggle expanded={expanded} onToggle={toggle} />
-      ) : null}
-    </div>
+    <PlayerLeaderChart
+      data={rows}
+      unit={unit}
+      allowDecimals={allowDecimals}
+      percent={percent}
+      valueKey="value"
+    />
   );
 }
 
@@ -732,7 +684,6 @@ function PeriodStartsSection({
               }
               percent={perGame}
               allowDecimals={perGame}
-              defaultExpanded
             />
           )}
         </div>
